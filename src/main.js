@@ -1,12 +1,15 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen, shell, session } = require('electron');
+const { Stt, findModel } = require('./stt');
+const parser = require('./parser');
 const path = require('path');
 const fs = require('fs');
 
-const DEFAULT_STATE = { history: [], club: '', lot: '', logoPath: '', maxNumber: 90 };
+const DEFAULT_STATE = { history: [], club: '', lot: '', logoPath: '', maxNumber: 90, sttMode: 'grammar' };
 let state = Object.assign({}, DEFAULT_STATE);
 let operatorWin = null;
 let displayWin = null;
+let stt = null;
 
 const stateFile = () => path.join(app.getPath('userData'), 'state.json');
 const exprFile = () => path.join(app.getPath('userData'), 'expressions.json');
@@ -83,7 +86,74 @@ function openDisplay(displayId) {
   return { windowed };
 }
 
+// ---- Reconnaissance vocale ----
+function sendOperator(channel, payload) {
+  if (operatorWin && !operatorWin.isDestroyed()) operatorWin.webContents.send(channel, payload);
+}
+
+function modelDirs() {
+  return [
+    path.join(app.getPath('userData'), 'models'),
+    process.resourcesPath ? path.join(process.resourcesPath, 'models') : null,
+    path.join(__dirname, '..', 'models'),
+  ];
+}
+
+// Faux moteur pour les tests (LOTO_FAKE_STT=1) : compte les octets et « entend » une annonce.
+function fakeVosk() {
+  let bytes = 0, announced = false;
+  return {
+    Model: class { free() {} },
+    Recognizer: class {
+      acceptWaveformAsync(buf) { bytes += buf.length; if (!announced && bytes > 64000) { announced = true; return Promise.resolve(true); } return Promise.resolve(false); }
+      result() { return { text: 'quatre sept quarante sept' }; }
+      partialResult() { return { partial: bytes > 32000 ? 'quatre sept' : '' }; }
+      finalResult() { return { text: '' }; }
+      free() {}
+    },
+  };
+}
+
+async function startStt() {
+  if (stt && stt.running) return { ok: true };
+  const fake = process.env.LOTO_FAKE_STT === '1';
+  const modelPath = fake ? '(faux moteur)' : findModel(modelDirs());
+  if (!modelPath) {
+    const msg = 'Modèle vocal introuvable. Lancez « npm run model » (ou copiez le dossier du modèle dans ' + modelDirs()[0] + ').';
+    sendOperator('stt:status', { state: 'error', message: msg });
+    return { ok: false, message: msg };
+  }
+  sendOperator('stt:status', { state: 'loading', message: 'Chargement du modèle…' });
+  stt = new Stt({
+    vosk: fake ? fakeVosk() : undefined,
+    onPartial: (t) => sendOperator('stt:partial', t),
+    onFinal: (t) => sendOperator('stt:final', t),
+    onError: (m) => sendOperator('stt:status', { state: 'error', message: 'Erreur de reconnaissance : ' + m }),
+  });
+  try {
+    const grammar = state.sttMode === 'grammar' ? parser.vocabulary(loadExpressions()) : null;
+    stt.start({ modelPath, grammar });
+  } catch (err) {
+    stt = null;
+    const msg = 'Impossible de démarrer la reconnaissance : ' + (err && err.message || err);
+    sendOperator('stt:status', { state: 'error', message: msg });
+    return { ok: false, message: msg };
+  }
+  sendOperator('stt:status', { state: 'ready', message: 'Reconnaissance prête (' + (state.sttMode === 'grammar' ? 'vocabulaire fermé' : 'mode libre') + ')' });
+  return { ok: true };
+}
+
+async function stopStt() {
+  if (!stt) return;
+  const s = stt; stt = null;
+  await s.stop();
+  sendOperator('stt:status', { state: 'stopped', message: 'Écoute arrêtée' });
+}
+
 function registerIpc() {
+  ipcMain.handle('stt:start', () => startStt());
+  ipcMain.handle('stt:stop', () => stopStt());
+  ipcMain.on('stt:audio', (_e, ab) => { if (stt) stt.feed(Buffer.from(ab)); });
   ipcMain.handle('state:get', () => state);
   ipcMain.handle('expressions:get', () => loadExpressions());
   ipcMain.handle('expressions:open', () => { loadExpressions(); return shell.openPath(exprFile()); });
@@ -112,6 +182,7 @@ function registerIpc() {
   ipcMain.handle('settings:set', (_e, patch) => {
     for (const k of ['club', 'lot']) if (typeof patch[k] === 'string') state[k] = patch[k].slice(0, 120);
     if (patch.maxNumber === 75 || patch.maxNumber === 90) state.maxNumber = patch.maxNumber;
+    if (patch.sttMode === 'grammar' || patch.sttMode === 'free') state.sttMode = patch.sttMode;
     broadcast(); return state;
   });
   ipcMain.handle('logo:pick', async () => {
@@ -125,6 +196,9 @@ function registerIpc() {
 }
 
 app.whenReady().then(() => {
+  // Le micro est autorisé pour nos fenêtres uniquement.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
   loadState();
   registerIpc();
   createOperator();
@@ -132,3 +206,4 @@ app.whenReady().then(() => {
   if (screen.getAllDisplays().length > 1) openDisplay();
 });
 app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => { stopStt(); });

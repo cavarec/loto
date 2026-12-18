@@ -5,8 +5,9 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/parser.test.js",
-    "dist": "electron-builder --win nsis"
+    "test": "node --test test/parser.test.js test/stt.test.js",
+    "dist": "electron-builder --win nsis",
+    "model": "node scripts/get-model.js"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -17,7 +18,8 @@
     "productName": "Loto Affichage",
     "files": [
       "src/**/*",
-      "package.json"
+      "package.json",
+      "node_modules/**/*"
     ],
     "win": {
       "target": "nsis"
@@ -25,6 +27,21 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "asar": false,
+    "extraResources": [
+      {
+        "from": "models",
+        "to": "models",
+        "filter": [
+          "**/*",
+          "!LISEZMOI.txt",
+          "!*.zip"
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "vosk-koffi": "^1.1.1"
   }
 }

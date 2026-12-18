@@ -221,5 +221,20 @@
     return { text: String(text), normalized: norm, candidates: cands, ignored };
   }
 
-  return { parse, normalize, namesFor, LOOKUP, SUSPECT_WORDS };
+  // Mots du vocabulaire fermé pour le moteur vocal (formes avec accents, comme dans le lexique Vosk).
+  const ACCENTED = { zero: 'zéro', numero: 'numéro', numeros: 'numéros', voila: 'voilà' };
+  function vocabulary(expressions) {
+    const words = new Set();
+    const add = (w) => { if (w && w.length > 1 || w === 'l') words.add(ACCENTED[w] || w); };
+    for (const w of NUM_WORDS) add(w);
+    for (const w of FILLER) if (w !== 'c' && w !== 'l') add(w);
+    for (const w of SUSPECT_WORDS) add(w);
+    for (const phrase of Object.keys(expressions || {})) {
+      if (phrase.startsWith('_')) continue;
+      String(phrase).toLowerCase().split(/[\s\-'’]+/).filter(Boolean).forEach(add);
+    }
+    return [...words].sort();
+  }
+
+  return { parse, normalize, namesFor, vocabulary, LOOKUP, SUSPECT_WORDS };
 });

@@ -36,6 +36,9 @@
   .log { font-size: 13px; color: #5b6491; max-height: 120px; overflow: auto; }
   .hint { font-size: 12px; color: #8791b8; margin-top: 6px; }
   .grow { flex: 1; min-height: 0; overflow: auto; }
+  .meter { height: 8px; background: #e3e7f6; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0; background: #1f9d55; transition: width .08s; }
+  .heard { margin-top: 8px; min-height: 22px; font-style: italic; color: #5b6491; }
   .status { font-size: 14px; margin-top: 6px; min-height: 18px; color: #b3261e; }
 </style>
 </head>
@@ -77,6 +80,22 @@
       </div>
     </div>
     <div class="card">
+      <h2>Écoute (micro)</h2>
+      <label>Entrée audio</label>
+      <select id="mic"></select>
+      <div class="row" style="margin-top:8px">
+        <button id="listen">Démarrer l'écoute</button>
+        <select id="sttMode" style="width:auto">
+          <option value="grammar">Vocabulaire fermé (recommandé)</option>
+          <option value="free">Reconnaissance libre</option>
+        </select>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="proc" checked> Réduction de bruit / gain automatique du navigateur</label>
+      <div class="meter"><div id="level"></div></div>
+      <div class="heard" id="heard">—</div>
+      <div class="status" id="sttStatus" style="color:#5b6491"></div>
+    </div>
+    <div class="card">
       <h2>Saisie manuelle</h2>
       <input type="text" id="manual" placeholder="Numéro puis Entrée (affiche directement)" inputmode="numeric">
     </div>
@@ -85,7 +104,7 @@
       <textarea id="sim" placeholder="Une phrase par ligne, ex. : quatre sept quarante-sept"></textarea>
       <div class="row" style="margin-top:8px"><button id="simGo">Analyser</button>
         <button class="secondary" id="expr">Dictionnaire d'expressions…</button></div>
-      <div class="hint">L'audio (micro) alimentera la même file à l'étape suivante.</div>
+      <div class="hint">Les annonces simulées passent par la même file que le micro.</div>
     </div>
     <div class="card grow">
       <h2>Journal</h2>
@@ -95,6 +114,8 @@
   </div>
 </div>
 <script src="parser.js"></script>
+<script src="merger.js"></script>
+<script src="audio.js"></script>
 <script src="operator.js"></script>
 </body>
 </html>

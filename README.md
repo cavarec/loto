@@ -1,8 +1,7 @@
-# Loto Affichage (prototype 0.1)
+# Loto Affichage (prototype 0.2)
 
 Affichage automatique des numéros de loto sur le grand écran (vidéoprojecteur), à partir de ce que dit l'animateur.
-Cette première version fonctionne **sans audio** : les annonces se saisissent dans « Simuler une annonce ».
-La reconnaissance vocale locale (Vosk) est l'étape suivante et alimentera la même file (`window.lotoHandleSegment(texte)`).
+Les annonces arrivent soit du **micro** (reconnaissance vocale locale Vosk, 100 % hors ligne), soit de « Simuler une annonce » (saisie de texte pour tester). Les deux passent par la même file de validation.
 
 ## Utilisation
 1. Brancher le vidéoprojecteur, Windows en mode « Étendre » (Win + P).
@@ -19,15 +18,23 @@ La reconnaissance vocale locale (Vosk) est l'étape suivante et alimentera la m�
 - Chiffres seuls : « quatre sept » (confiance moyenne)
 - Expressions : « les deux petits canards » = 22 (dictionnaire modifiable via le bouton « Dictionnaire d'expressions… »)
 
+## Écoute micro
+1. `npm run model` télécharge le petit modèle français Vosk (~40 Mo) dans `models/` (une seule fois, internet nécessaire à ce moment-là). Un modèle plus précis peut être installé avec `npm run model -- --url <url du zip>`.
+2. Dans l'appli : choisir l'entrée audio (micro USB près de l'animateur, ou carte son USB branchée sur la table de mixage), puis « Démarrer l'écoute ».
+3. Modes : **vocabulaire fermé** (recommandé : le moteur ne connaît que les nombres, les expressions du dictionnaire et quelques mots courants) ou **reconnaissance libre**.
+4. Les phrases finales reconnues à moins de 1,5 s d'intervalle sont regroupées (« quatre sept » puis « quarante sept »), puis analysées et placées dans la file de validation.
+
 ## Développement
 ```
-npm install
+npm install        # télécharge aussi la bibliothèque Vosk de la plateforme (GitHub)
+npm run model      # modèle vocal français
 npm start          # lancer
-npm test           # tests de l'analyseur
-npm run dist       # installateur Windows (NSIS) dans dist/
+npm test           # tests (analyseur, moteur vocal simulé, regroupement)
+npm run dist       # installateur Windows (NSIS) dans dist/ (à lancer sous Windows)
 ```
+Variable `LOTO_FAKE_STT=1` : faux moteur vocal pour tester la chaîne micro → file sans modèle.
 
-## À faire (étape suivante)
-- Capture micro + Vosk (grammaire fermée, modèle français embarqué), découpage par silences
-- Choix du périphérique audio (micro USB près de l'animateur ou entrée ligne de la table de mixage)
-- Vérifier/compléter le dictionnaire d'expressions avec les habitudes de vos animateurs
+## Pas encore vérifié
+- Précision réelle de la reconnaissance sur de vraies annonces (le modèle n'était pas téléchargeable pendant le développement). À régler sur un enregistrement : formes des mots dans le lexique du modèle (ex. « quatre-vingt-dix »), délai de coupure entre deux phrases, mode fermé ou libre.
+- Installateur Windows et plein écran sur un vrai vidéoprojecteur.
+- Performance sur le portable (le petit modèle est prévu pour des machines modestes).

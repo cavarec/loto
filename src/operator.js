@@ -3,6 +3,8 @@ const $ = (id) => document.getElementById(id);
 let state = { history: [], club: '', lot: '', maxNumber: 90 };
 let expressions = {};
 let queue = []; // { text, result }
+let listening = false;
+const merger = new LotoMerger.SegmentMerger((t) => handleSegment(t), 1500);
 
 const LABEL = { high: 'Fiable', medium: 'À vérifier', low: 'Douteux' };
 
@@ -107,6 +109,7 @@ function render() {
 
 function applyState(s) {
   state = s;
+  if (document.activeElement !== $('sttMode')) $('sttMode').value = s.sttMode || 'grammar';
   if (document.activeElement !== $('club')) $('club').value = s.club || '';
   if (document.activeElement !== $('lot')) $('lot').value = s.lot || '';
   $('range').value = String(s.maxNumber);
@@ -151,6 +154,65 @@ $('openDisplay').onclick = async () => {
 };
 $('closeDisplay').onclick = () => window.loto.closeDisplay();
 
+// ---- Écoute micro ----
+function setSttStatus(msg, isError) {
+  $('sttStatus').textContent = msg || '';
+  $('sttStatus').style.color = isError ? '#b3261e' : '#5b6491';
+}
+
+async function startListening() {
+  $('listen').disabled = true;
+  try {
+    const r = await window.loto.sttStart();
+    if (!r.ok) { setSttStatus(r.message, true); return; }
+    try { localStorage.setItem('loto.mic', $('mic').value); } catch (_) { /* ignore */ }
+    await LotoAudio.start($('mic').value || undefined, {
+      processing: $('proc').checked,
+      onPcm: (ab) => window.loto.sendAudio(ab),
+      onLevel: (lv) => { $('level').style.width = Math.min(100, Math.round(Math.sqrt(lv) * 100)) + '%'; },
+    });
+    listening = true;
+    $('listen').textContent = 'Arrêter l\'écoute';
+    $('listen').className = 'danger';
+    log('Écoute démarrée');
+  } catch (err) {
+    await window.loto.sttStop();
+    setSttStatus('Micro indisponible : ' + (err && err.message || err), true);
+  } finally { $('listen').disabled = false; }
+}
+
+async function stopListening() {
+  await LotoAudio.stop();
+  await window.loto.sttStop();
+  merger.flush();
+  listening = false;
+  $('listen').textContent = 'Démarrer l\'écoute';
+  $('listen').className = '';
+  $('level').style.width = '0';
+  $('heard').textContent = '—';
+  log('Écoute arrêtée');
+}
+
+$('listen').onclick = () => (listening ? stopListening() : startListening());
+$('sttMode').onchange = async () => {
+  await window.loto.setSettings({ sttMode: $('sttMode').value });
+  if (listening) { await stopListening(); await startListening(); } // le vocabulaire se recharge au redémarrage
+};
+
+async function initAudio() {
+  let saved = '';
+  try { saved = localStorage.getItem('loto.mic') || ''; } catch (_) { /* ignore */ }
+  try {
+    const inputs = await LotoAudio.listInputs();
+    for (const d of inputs) { const o = document.createElement('option'); o.value = d.id; o.textContent = d.label; $('mic').append(o); }
+    if (saved && inputs.some((d) => d.id === saved)) $('mic').value = saved;
+    if (!inputs.length) setSttStatus('Aucune entrée audio détectée.', true);
+  } catch (err) { setSttStatus('Impossible de lister les entrées audio : ' + (err && err.message || err), true); }
+  window.loto.onSttPartial((t) => { $('heard').textContent = t || '…'; });
+  window.loto.onSttFinal((t) => { log('Entendu : « ' + t + ' »'); merger.push(t); });
+  window.loto.onSttStatus((s) => { setSttStatus(s.message, s.state === 'error'); if (s.state === 'error' && listening) stopListening(); });
+}
+
 async function init() {
   const screens = await window.loto.listScreens();
   for (const s of screens) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.label; $('screens').append(o); }
@@ -158,7 +220,8 @@ async function init() {
   expressions = Object.fromEntries(Object.entries(await window.loto.getExpressions()).filter(([k]) => !k.startsWith('_')));
   applyState(await window.loto.getState());
   window.loto.onState(applyState);
-  // Point d'entrée pour la reconnaissance vocale (étape suivante) :
+  // Point d'entrée commun aux annonces simulées et à la reconnaissance vocale :
   window.lotoHandleSegment = handleSegment;
+  initAudio();
 }
 init();

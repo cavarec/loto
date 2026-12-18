@@ -1,0 +1,1 @@
+Les modèles vocaux (téléchargés avec « npm run model ») vont dans ce dossier.

@@ -16,4 +16,10 @@ contextBridge.exposeInMainWorld('loto', {
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   pickLogo: () => ipcRenderer.invoke('logo:pick'),
   clearLogo: () => ipcRenderer.invoke('logo:clear'),
+  sttStart: () => ipcRenderer.invoke('stt:start'),
+  sttStop: () => ipcRenderer.invoke('stt:stop'),
+  sendAudio: (arrayBuffer) => ipcRenderer.send('stt:audio', arrayBuffer),
+  onSttPartial: (cb) => ipcRenderer.on('stt:partial', (_e, t) => cb(t)),
+  onSttFinal: (cb) => ipcRenderer.on('stt:final', (_e, t) => cb(t)),
+  onSttStatus: (cb) => ipcRenderer.on('stt:status', (_e, s) => cb(s)),
 });
