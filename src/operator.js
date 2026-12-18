@@ -32,15 +32,35 @@ function handleSegment(text) {
     log('Ignoré : « ' + text + ' »' + (result.ignored.length ? ' (' + result.ignored[0].reason + ')' : ''));
     return;
   }
-  queue.push({ text, result });
+  const item = { text, result, timer: null, auto: false };
+  queue.push(item);
+  scheduleAuto(item);
   render();
 }
 
+// Mode automatique : une annonce fiable (et pas déjà sortie) part seule après le délai choisi.
+function scheduleAuto(item) {
+  const top = item.result.candidates[0];
+  if (state.autoMode !== 'auto' || top.confidence !== 'high' || top.duplicate) return;
+  item.auto = true;
+  item.timer = setTimeout(() => {
+    item.timer = null;
+    if (queue.includes(item)) validate(item, top, false);
+  }, state.autoDelay);
+}
+
+function cancelAuto(item) {
+  if (item.timer !== null) { clearTimeout(item.timer); item.timer = null; }
+  item.auto = false;
+}
+
 async function validate(item, candidate, force) {
+  const wasAuto = item.auto && item.timer === null && state.autoMode === 'auto';
+  cancelAuto(item);
   const r = await window.loto.addDraw(candidate.value, { force });
   if (r.ok) {
     queue = queue.filter((q) => q !== item);
-    log('Affiché : ' + candidate.value);
+    log((wasAuto ? 'Affiché automatiquement : ' : 'Affiché : ') + candidate.value);
     setStatus('');
   } else if (r.duplicate) {
     setStatus('Le ' + candidate.value + ' est déjà sorti. Cliquez « Forcer » pour l\'afficher quand même.');
@@ -51,6 +71,7 @@ async function validate(item, candidate, force) {
 
 function ignoreCurrent() {
   if (!queue.length) return;
+  cancelAuto(queue[0]);
   log('Ignoré : « ' + queue[0].text + ' »');
   queue.shift(); setStatus(''); render();
 }
@@ -69,6 +90,7 @@ function render() {
     side.append(el('span', 'badge ' + top.confidence, LABEL[top.confidence]));
     side.append(el('div', 'said', '« ' + item.text + ' »'));
     if (top.reasons.length) side.append(el('div', 'reasons', top.reasons.join(' · ')));
+    if (item.auto && item.timer !== null) side.append(el('div', 'reasons', 'Affichage automatique en cours… Échap pour annuler'));
     row.append(side);
     cur.append(row);
     const actions = el('div', 'row'); actions.style.marginTop = '12px';
@@ -110,6 +132,8 @@ function render() {
 function applyState(s) {
   state = s;
   if (document.activeElement !== $('sttMode')) $('sttMode').value = s.sttMode || 'grammar';
+  $('autoMode').value = s.autoMode || 'manual';
+  $('autoDelay').value = String(s.autoDelay === undefined ? 1000 : s.autoDelay);
   if (document.activeElement !== $('club')) $('club').value = s.club || '';
   if (document.activeElement !== $('lot')) $('lot').value = s.lot || '';
   $('range').value = String(s.maxNumber);
@@ -141,7 +165,7 @@ $('manual').addEventListener('keydown', async (e) => {
 
 $('simGo').onclick = () => { $('sim').value.split('\n').forEach(handleSegment); $('sim').value = ''; };
 $('undo').onclick = () => { window.loto.undo(); log('Dernier numéro annulé'); };
-$('reset').onclick = async () => { if (await window.loto.reset()) { queue = []; log('Nouvelle partie'); render(); } };
+$('reset').onclick = async () => { if (await window.loto.reset()) { queue.forEach(cancelAuto); queue = []; log('Nouvelle partie'); render(); } };
 $('club').oninput = () => window.loto.setSettings({ club: $('club').value });
 $('lot').oninput = () => window.loto.setSettings({ lot: $('lot').value });
 $('range').onchange = () => window.loto.setSettings({ maxNumber: Number($('range').value) });
@@ -192,6 +216,14 @@ async function stopListening() {
   $('heard').textContent = '—';
   log('Écoute arrêtée');
 }
+
+$('autoMode').onchange = async () => {
+  await window.loto.setSettings({ autoMode: $('autoMode').value });
+  if ($('autoMode').value !== 'auto') queue.forEach(cancelAuto);
+  log($('autoMode').value === 'auto' ? 'Mode automatique activé' : 'Validation manuelle activée');
+  render();
+};
+$('autoDelay').onchange = () => window.loto.setSettings({ autoDelay: Number($('autoDelay').value) });
 
 $('listen').onclick = () => (listening ? stopListening() : startListening());
 $('sttMode').onchange = async () => {

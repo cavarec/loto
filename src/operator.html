@@ -80,6 +80,22 @@
       </div>
     </div>
     <div class="card">
+      <h2>Mode d'affichage</h2>
+      <div class="row">
+        <select id="autoMode" style="flex:1">
+          <option value="manual">Validation manuelle (Entrée)</option>
+          <option value="auto">Automatique pour les annonces fiables</option>
+        </select>
+        <select id="autoDelay" style="width:auto" title="Délai avant affichage automatique">
+          <option value="0">tout de suite</option>
+          <option value="1000">après 1 s</option>
+          <option value="2000">après 2 s</option>
+          <option value="3000">après 3 s</option>
+        </select>
+      </div>
+      <div class="hint">En automatique, seules les annonces « Fiables » partent seules ; les douteuses restent à valider. Échap annule pendant le délai, Ctrl+Z annule après affichage.</div>
+    </div>
+    <div class="card">
       <h2>Écoute (micro)</h2>
       <label>Entrée audio</label>
       <select id="mic"></select>

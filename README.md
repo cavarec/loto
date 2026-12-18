@@ -1,4 +1,4 @@
-# Loto Affichage (prototype 0.2)
+# Loto Affichage (0.3)
 
 Affichage automatique des numéros de loto sur le grand écran (vidéoprojecteur), à partir de ce que dit l'animateur.
 Les annonces arrivent soit du **micro** (reconnaissance vocale locale Vosk, 100 % hors ligne), soit de « Simuler une annonce » (saisie de texte pour tester). Les deux passent par la même file de validation.
@@ -11,6 +11,10 @@ Les annonces arrivent soit du **micro** (reconnaissance vocale locale Vosk, 100 
    - Une annonce « Douteuse » ne part jamais avec Entrée : il faut cliquer explicitement.
    - Saisie manuelle : taper le numéro puis Entrée.
 4. Nom du club, logo, lot en jeu et plage (1-90 ou 1-75) se règlent à droite. L'état est sauvegardé (reprise après plantage).
+
+## Mode d'affichage
+- **Validation manuelle** (par défaut) : chaque annonce attend Entrée.
+- **Automatique pour les annonces fiables** : une annonce « Fiable » (et pas déjà sortie) part seule après un délai réglable (tout de suite, 1, 2 ou 3 s). Échap annule pendant le délai, Ctrl+Z après. Les annonces douteuses, moyennes ou en doublon restent toujours à valider.
 
 ## Styles d'annonce gérés
 - Nombre seul : « quarante-sept », « quatre-vingt-dix », « soixante et onze »
@@ -39,7 +43,7 @@ Variable `LOTO_FAKE_STT=1` : faux moteur vocal pour tester la chaîne micro → 
 2. `git clone https://github.com/cavarec/loto.git`, puis `cd loto`
 3. `npm install` (télécharge aussi la bibliothèque Vosk pour Windows)
 4. `npm run model` (le modèle vocal est ensuite inclus dans l'installateur)
-5. `npm run dist` : l'installateur `Loto Affichage Setup 0.2.0.exe` apparaît dans le dossier `dist/`.
+5. `npm run dist` : l'installateur `Loto Affichage Setup 0.3.0.exe` apparaît dans le dossier `dist/`.
    Variante sans installateur : `npm run pack` produit le dossier `dist/win-unpacked/` (lancer `Loto Affichage.exe`, copiable sur une clé USB).
 
 ## Pas encore vérifié
