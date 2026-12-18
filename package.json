@@ -8,7 +8,8 @@
     "test": "node --test test/parser.test.js test/stt.test.js",
     "dist": "electron-builder --win nsis",
     "model": "node scripts/get-model.js",
-    "pack": "electron-builder --win dir"
+    "pack": "electron-builder --win dir",
+    "dist:msi": "electron-builder --win msi"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -40,7 +41,8 @@
           "!*.zip"
         ]
       }
-    ]
+    ],
+    "author": "Pays de Lesneven Handball"
   },
   "dependencies": {
     "vosk-koffi": "^1.1.1"
