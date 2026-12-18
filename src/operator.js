@@ -132,6 +132,7 @@ function render() {
 function applyState(s) {
   state = s;
   if (document.activeElement !== $('sttMode')) $('sttMode').value = s.sttMode || 'grammar';
+  $('showBoard').checked = s.showBoard !== false;
   $('autoMode').value = s.autoMode || 'manual';
   $('autoDelay').value = String(s.autoDelay === undefined ? 1000 : s.autoDelay);
   if (document.activeElement !== $('club')) $('club').value = s.club || '';
@@ -223,6 +224,7 @@ $('autoMode').onchange = async () => {
   log($('autoMode').value === 'auto' ? 'Mode automatique activé' : 'Validation manuelle activée');
   render();
 };
+$('showBoard').onchange = () => window.loto.setSettings({ showBoard: $('showBoard').checked });
 $('autoDelay').onchange = () => window.loto.setSettings({ autoDelay: Number($('autoDelay').value) });
 
 $('listen').onclick = () => (listening ? stopListening() : startListening());

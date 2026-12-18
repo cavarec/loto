@@ -7,11 +7,26 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #0b1020; color: #fff; font-family: "Segoe UI", Arial, sans-serif; overflow: hidden; cursor: none; }
-  .screen { height: 100vh; display: grid; grid-template-rows: 14vh 1fr 18vh 9vh; }
+  .screen { height: 100vh; display: grid; grid-template-rows: 14vh 1fr 9vh; }
+  .screen.nolot { grid-template-rows: 14vh 1fr 0; }
+  .content { display: grid; grid-template-columns: 1fr; min-height: 0; }
+  .content.withboard { grid-template-columns: 1fr 1.15fr; gap: 2vw; padding: 0 2vw 1.5vh 1vw; }
+  .left { display: grid; grid-template-rows: 1fr 18vh; min-height: 0; }
+  .board { display: none; grid-auto-rows: 1fr; gap: .8vh; min-height: 0; align-self: stretch; }
+  .withboard .board { display: grid; }
+  .cell { display: flex; align-items: center; justify-content: center; border-radius: 1vh; background: #141c3d; color: #3d4a80;
+          font-size: min(4.6vh, 2.2vw); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .board.cols15 .cell { font-size: min(3.2vh, 1.5vw); }
+  .cell.drawn { background: #ffd84d; color: #1a1630; }
+  .cell.last { background: #fff; color: #1a1630; box-shadow: 0 0 2.5vh rgba(255, 255, 255, .75); animation: pop .45s ease-out; }
+  .withboard .big { font-size: 46vh; }
+  .withboard .big.empty { font-size: 5vh; }
+  .withboard .history { gap: .8vw; padding: 0 1vw; flex-wrap: nowrap; overflow: hidden; }
+  .withboard .chip { min-width: min(7vh, 4vw); height: 9vh; padding: 0 1vh; font-size: min(5vh, 2.8vw); }
   header { display: flex; align-items: center; justify-content: center; gap: 2vw; padding: 1vh 3vw; }
   header img { max-height: 11vh; max-width: 18vw; object-fit: contain; }
   header .club { font-size: 6vh; font-weight: 700; letter-spacing: .04em; }
-  main { display: flex; align-items: center; justify-content: center; }
+  main { display: flex; align-items: center; justify-content: center; min-height: 0; }
   .big { font-size: 58vh; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums;
          color: #ffd84d; text-shadow: 0 0 4vh rgba(255, 216, 77, .35); }
   .big.pop { animation: pop .45s ease-out; }
@@ -30,8 +45,13 @@
 <body>
 <div class="screen">
   <header><img id="logo" alt="" hidden><div class="club" id="club"></div></header>
-  <main><div class="big empty" id="big">En attente du premier numéro</div></main>
-  <div class="history" id="history"></div>
+  <div class="content" id="content">
+    <div class="left">
+      <main><div class="big empty" id="big">En attente du premier numéro</div></main>
+      <div class="history" id="history"></div>
+    </div>
+    <div class="board" id="board"></div>
+  </div>
   <footer id="lot"></footer>
 </div>
 <script src="display.js"></script>

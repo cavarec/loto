@@ -5,7 +5,7 @@ const parser = require('./parser');
 const path = require('path');
 const fs = require('fs');
 
-const DEFAULT_STATE = { history: [], club: '', lot: '', logoPath: '', maxNumber: 90, sttMode: 'grammar', autoMode: 'manual', autoDelay: 1000 };
+const DEFAULT_STATE = { history: [], club: '', lot: '', logoPath: '', maxNumber: 90, sttMode: 'grammar', autoMode: 'manual', autoDelay: 1000, showBoard: true };
 let state = Object.assign({}, DEFAULT_STATE);
 let operatorWin = null;
 let displayWin = null;
@@ -185,6 +185,7 @@ function registerIpc() {
     if (patch.sttMode === 'grammar' || patch.sttMode === 'free') state.sttMode = patch.sttMode;
     if (patch.autoMode === 'manual' || patch.autoMode === 'auto') state.autoMode = patch.autoMode;
     if ([0, 1000, 2000, 3000].includes(patch.autoDelay)) state.autoDelay = patch.autoDelay;
+    if (typeof patch.showBoard === 'boolean') state.showBoard = patch.showBoard;
     broadcast(); return state;
   });
   ipcMain.handle('logo:pick', async () => {
