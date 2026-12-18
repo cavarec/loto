@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Loto – Grand écran</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0b1020; color: #fff; font-family: "Segoe UI", Arial, sans-serif; overflow: hidden; cursor: none; }
+  .screen { height: 100vh; display: grid; grid-template-rows: 14vh 1fr 18vh 9vh; }
+  header { display: flex; align-items: center; justify-content: center; gap: 2vw; padding: 1vh 3vw; }
+  header img { max-height: 11vh; max-width: 18vw; object-fit: contain; }
+  header .club { font-size: 6vh; font-weight: 700; letter-spacing: .04em; }
+  main { display: flex; align-items: center; justify-content: center; }
+  .big { font-size: 58vh; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums;
+         color: #ffd84d; text-shadow: 0 0 4vh rgba(255, 216, 77, .35); }
+  .big.pop { animation: pop .45s ease-out; }
+  .big.empty { color: #3a4468; font-size: 14vh; text-shadow: none; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .history { display: flex; align-items: center; justify-content: center; gap: 1.6vw; padding: 0 3vw; }
+  .chip { min-width: 9vh; height: 12vh; padding: 0 1.6vh; border-radius: 2vh; background: #1a2347; color: #cfd6f5;
+          font-size: 7.5vh; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .chip.latest { background: #2b3a7a; color: #fff; }
+  .count { font-size: 3vh; color: #8a94c4; margin-right: 1vw; text-align: right; line-height: 1.2; }
+  footer { display: flex; align-items: center; justify-content: center; font-size: 4.6vh; color: #e9ecff; background: #121a38; padding: 0 3vw; }
+  footer:empty { display: none; }
+  footer b { color: #ffd84d; margin-right: 1.2vw; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header><img id="logo" alt="" hidden><div class="club" id="club"></div></header>
+  <main><div class="big empty" id="big">En attente du premier numéro</div></main>
+  <div class="history" id="history"></div>
+  <footer id="lot"></footer>
+</div>
+<script src="display.js"></script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Loto – Opérateur</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f3f5fb; color: #1b2240; }
+  .wrap { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; padding: 16px; height: 100vh; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .card { background: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(20,30,70,.12); }
+  h2 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: #5b6491; }
+  .current { min-height: 210px; }
+  .num { font-size: 96px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; }
+  .high { background: #1f9d55; } .medium { background: #d99a06; } .low { background: #8791b8; }
+  .said { color: #5b6491; margin: 6px 0; font-style: italic; }
+  .reasons { color: #a35b00; font-size: 14px; margin: 4px 0; }
+  .empty { color: #8791b8; font-size: 18px; padding: 40px 0; text-align: center; }
+  button { font: inherit; padding: 8px 14px; border: 0; border-radius: 8px; background: #2b3a7a; color: #fff; cursor: pointer; }
+  button.secondary { background: #e3e7f6; color: #1b2240; }
+  button.danger { background: #b3261e; }
+  button.big { font-size: 20px; padding: 12px 22px; background: #1f9d55; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text], textarea, select { font: inherit; padding: 7px 9px; border: 1px solid #c4cbe6; border-radius: 8px; width: 100%; }
+  textarea { height: 78px; resize: vertical; }
+  label { font-size: 13px; color: #5b6491; display: block; margin: 8px 0 3px; }
+  .queue { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow: auto; }
+  .qitem { display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: #f3f5fb; border-radius: 8px; font-size: 14px; }
+  .qitem b { font-size: 18px; min-width: 30px; }
+  .hist { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hchip { min-width: 38px; text-align: center; padding: 5px 8px; border-radius: 8px; background: #e3e7f6; font-weight: 700; }
+  .hchip.last { background: #2b3a7a; color: #fff; }
+  .log { font-size: 13px; color: #5b6491; max-height: 120px; overflow: auto; }
+  .hint { font-size: 12px; color: #8791b8; margin-top: 6px; }
+  .grow { flex: 1; min-height: 0; overflow: auto; }
+  .status { font-size: 14px; margin-top: 6px; min-height: 18px; color: #b3261e; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="col">
+    <div class="card current">
+      <h2>Annonce détectée</h2>
+      <div id="current"><div class="empty">En attente d'une annonce…</div></div>
+      <div class="status" id="status"></div>
+    </div>
+    <div class="card">
+      <h2>File d'attente</h2>
+      <div class="queue" id="queue"><span class="hint">Rien à valider.</span></div>
+    </div>
+    <div class="card grow">
+      <h2>Numéros sortis <span id="count"></span></h2>
+      <div class="hist" id="hist"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="secondary" id="undo">Annuler le dernier (Ctrl+Z)</button>
+        <button class="danger" id="reset">Nouvelle partie</button>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Grand écran</h2>
+      <div class="row">
+        <select id="screens" style="flex:1"></select>
+        <button id="openDisplay">Ouvrir</button>
+        <button class="secondary" id="closeDisplay">Fermer</button>
+      </div>
+      <label>Nom du club / de la soirée</label><input type="text" id="club">
+      <label>Lot en jeu</label><input type="text" id="lot">
+      <div class="row" style="margin-top:8px">
+        <button class="secondary" id="logo">Choisir un logo…</button>
+        <button class="secondary" id="logoClear">Retirer</button>
+        <select id="range" style="width:auto"><option value="90">1 à 90</option><option value="75">1 à 75</option></select>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Saisie manuelle</h2>
+      <input type="text" id="manual" placeholder="Numéro puis Entrée (affiche directement)" inputmode="numeric">
+    </div>
+    <div class="card">
+      <h2>Simuler une annonce</h2>
+      <textarea id="sim" placeholder="Une phrase par ligne, ex. : quatre sept quarante-sept"></textarea>
+      <div class="row" style="margin-top:8px"><button id="simGo">Analyser</button>
+        <button class="secondary" id="expr">Dictionnaire d'expressions…</button></div>
+      <div class="hint">L'audio (micro) alimentera la même file à l'étape suivante.</div>
+    </div>
+    <div class="card grow">
+      <h2>Journal</h2>
+      <div class="log" id="log"></div>
+      <div class="hint">Entrée : valider · Échap : ignorer · Ctrl+Z : annuler le dernier</div>
+    </div>
+  </div>
+</div>
+<script src="parser.js"></script>
+<script src="operator.js"></script>
+</body>
+</html>

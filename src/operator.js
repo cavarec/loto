@@ -1,0 +1,164 @@
+'use strict';
+const $ = (id) => document.getElementById(id);
+let state = { history: [], club: '', lot: '', maxNumber: 90 };
+let expressions = {};
+let queue = []; // { text, result }
+
+const LABEL = { high: 'Fiable', medium: 'À vérifier', low: 'Douteux' };
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function log(msg) {
+  const d = el('div', '', new Date().toLocaleTimeString('fr-FR') + '  ' + msg);
+  $('log').prepend(d);
+  while ($('log').children.length > 80) $('log').lastChild.remove();
+}
+
+function setStatus(msg) { $('status').textContent = msg || ''; }
+
+// ---- File d'attente ----
+function handleSegment(text) {
+  text = String(text || '').trim();
+  if (!text) return;
+  const result = LotoParser.parse(text, { expressions, drawn: state.history, max: state.maxNumber });
+  if (!result.candidates.length) {
+    log('Ignoré : « ' + text + ' »' + (result.ignored.length ? ' (' + result.ignored[0].reason + ')' : ''));
+    return;
+  }
+  queue.push({ text, result });
+  render();
+}
+
+async function validate(item, candidate, force) {
+  const r = await window.loto.addDraw(candidate.value, { force });
+  if (r.ok) {
+    queue = queue.filter((q) => q !== item);
+    log('Affiché : ' + candidate.value);
+    setStatus('');
+  } else if (r.duplicate) {
+    setStatus('Le ' + candidate.value + ' est déjà sorti. Cliquez « Forcer » pour l\'afficher quand même.');
+    item.forceValue = candidate;
+  } else setStatus(r.reason);
+  render();
+}
+
+function ignoreCurrent() {
+  if (!queue.length) return;
+  log('Ignoré : « ' + queue[0].text + ' »');
+  queue.shift(); setStatus(''); render();
+}
+
+// ---- Rendu ----
+function render() {
+  const cur = $('current');
+  cur.textContent = '';
+  if (!queue.length) {
+    cur.append(el('div', 'empty', 'En attente d\'une annonce…'));
+  } else {
+    const item = queue[0], top = item.result.candidates[0];
+    const row = el('div', 'row');
+    row.append(el('div', 'num', String(top.value)));
+    const side = el('div');
+    side.append(el('span', 'badge ' + top.confidence, LABEL[top.confidence]));
+    side.append(el('div', 'said', '« ' + item.text + ' »'));
+    if (top.reasons.length) side.append(el('div', 'reasons', top.reasons.join(' · ')));
+    row.append(side);
+    cur.append(row);
+    const actions = el('div', 'row'); actions.style.marginTop = '12px';
+    const low = top.confidence === 'low';
+    const ok = el('button', low ? 'danger' : 'big', low ? 'Afficher quand même le ' + top.value : 'Afficher le ' + top.value + '  (Entrée)');
+    ok.onclick = () => validate(item, top, false);
+    const no = el('button', 'secondary', 'Ignorer (Échap)');
+    no.onclick = ignoreCurrent;
+    actions.append(ok, no);
+    if (item.forceValue) {
+      const f = el('button', 'danger', 'Forcer le ' + item.forceValue.value);
+      f.onclick = () => validate(item, item.forceValue, true);
+      actions.append(f);
+    }
+    for (const alt of item.result.candidates.slice(1)) {
+      const b = el('button', 'secondary', 'Plutôt le ' + alt.value);
+      b.onclick = () => validate(item, alt, false);
+      actions.append(b);
+    }
+    cur.append(actions);
+  }
+
+  const q = $('queue'); q.textContent = '';
+  if (queue.length <= 1) q.append(el('span', 'hint', queue.length ? 'Pas d\'autre annonce en attente.' : 'Rien à valider.'));
+  queue.slice(1).forEach((item) => {
+    const top = item.result.candidates[0];
+    const r = el('div', 'qitem');
+    r.append(el('b', '', String(top.value)), el('span', 'badge ' + top.confidence, LABEL[top.confidence]),
+      el('span', '', '« ' + item.text + ' »'));
+    q.append(r);
+  });
+
+  const h = $('hist'); h.textContent = '';
+  state.history.forEach((n, i) => h.append(el('div', 'hchip' + (i === state.history.length - 1 ? ' last' : ''), String(n))));
+  $('count').textContent = state.history.length ? '(' + state.history.length + ' / ' + state.maxNumber + ')' : '';
+  $('undo').disabled = !state.history.length;
+}
+
+function applyState(s) {
+  state = s;
+  if (document.activeElement !== $('club')) $('club').value = s.club || '';
+  if (document.activeElement !== $('lot')) $('lot').value = s.lot || '';
+  $('range').value = String(s.maxNumber);
+  render();
+}
+
+// ---- Événements ----
+document.addEventListener('keydown', (e) => {
+  const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+  if (e.key === 'Enter' && (!inField || e.ctrlKey) && queue.length) {
+    e.preventDefault();
+    const top = queue[0].result.candidates[0];
+    if (top.confidence === 'low') {
+      // Un candidat douteux ne part jamais sur le grand écran par simple Entrée.
+      setStatus('Annonce douteuse : cliquez sur le bouton pour l\'afficher quand même, ou Échap pour l\'ignorer.');
+    } else validate(queue[0], top, false);
+  } else if (e.key === 'Escape' && !inField) { ignoreCurrent(); }
+  else if (e.key === 'z' && e.ctrlKey) { e.preventDefault(); window.loto.undo(); log('Dernier numéro annulé'); }
+});
+
+$('manual').addEventListener('keydown', async (e) => {
+  if (e.key !== 'Enter') return;
+  e.stopPropagation();
+  const n = parseInt($('manual').value, 10);
+  const r = await window.loto.addDraw(n, {});
+  if (r.ok) { log('Saisi à la main : ' + n); $('manual').value = ''; setStatus(''); }
+  else setStatus(r.reason + (r.duplicate ? ' (utilisez la file pour forcer)' : ''));
+});
+
+$('simGo').onclick = () => { $('sim').value.split('\n').forEach(handleSegment); $('sim').value = ''; };
+$('undo').onclick = () => { window.loto.undo(); log('Dernier numéro annulé'); };
+$('reset').onclick = async () => { if (await window.loto.reset()) { queue = []; log('Nouvelle partie'); render(); } };
+$('club').oninput = () => window.loto.setSettings({ club: $('club').value });
+$('lot').oninput = () => window.loto.setSettings({ lot: $('lot').value });
+$('range').onchange = () => window.loto.setSettings({ maxNumber: Number($('range').value) });
+$('logo').onclick = () => window.loto.pickLogo();
+$('logoClear').onclick = () => window.loto.clearLogo();
+$('expr').onclick = () => window.loto.openExpressions();
+$('openDisplay').onclick = async () => {
+  const r = await window.loto.openDisplay(Number($('screens').value) || undefined);
+  log(r.windowed ? 'Grand écran ouvert en fenêtre (un seul écran détecté)' : 'Grand écran ouvert en plein écran');
+};
+$('closeDisplay').onclick = () => window.loto.closeDisplay();
+
+async function init() {
+  const screens = await window.loto.listScreens();
+  for (const s of screens) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.label; $('screens').append(o); }
+  if (screens.length > 1) $('screens').selectedIndex = 1;
+  expressions = Object.fromEntries(Object.entries(await window.loto.getExpressions()).filter(([k]) => !k.startsWith('_')));
+  applyState(await window.loto.getState());
+  window.loto.onState(applyState);
+  // Point d'entrée pour la reconnaissance vocale (étape suivante) :
+  window.lotoHandleSegment = handleSegment;
+}
+init();

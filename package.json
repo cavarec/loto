@@ -1,0 +1,30 @@
+{
+  "name": "loto-affichage",
+  "version": "0.1.0",
+  "description": "Affichage automatique des numéros de loto sur grand écran, piloté par la voix de l'animateur",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/parser.test.js",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "bzh.loto.affichage",
+    "productName": "Loto Affichage",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
