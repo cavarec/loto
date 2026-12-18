@@ -34,6 +34,14 @@ npm run dist       # installateur Windows (NSIS) dans dist/ (à lancer sous Wind
 ```
 Variable `LOTO_FAKE_STT=1` : faux moteur vocal pour tester la chaîne micro → file sans modèle.
 
+## Fabriquer l'installateur Windows (à faire sur un PC Windows)
+1. Installer Node.js (version LTS) et Git.
+2. `git clone https://github.com/cavarec/loto.git`, puis `cd loto`
+3. `npm install` (télécharge aussi la bibliothèque Vosk pour Windows)
+4. `npm run model` (le modèle vocal est ensuite inclus dans l'installateur)
+5. `npm run dist` : l'installateur `Loto Affichage Setup 0.2.0.exe` apparaît dans le dossier `dist/`.
+   Variante sans installateur : `npm run pack` produit le dossier `dist/win-unpacked/` (lancer `Loto Affichage.exe`, copiable sur une clé USB).
+
 ## Pas encore vérifié
 - Précision réelle de la reconnaissance sur de vraies annonces (le modèle n'était pas téléchargeable pendant le développement). À régler sur un enregistrement : formes des mots dans le lexique du modèle (ex. « quatre-vingt-dix »), délai de coupure entre deux phrases, mode fermé ou libre.
 - Installateur Windows et plein écran sur un vrai vidéoprojecteur.

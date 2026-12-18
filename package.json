@@ -1,13 +1,14 @@
 {
   "name": "loto-affichage",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Affichage automatique des numéros de loto sur grand écran, piloté par la voix de l'animateur",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/parser.test.js test/stt.test.js",
     "dist": "electron-builder --win nsis",
-    "model": "node scripts/get-model.js"
+    "model": "node scripts/get-model.js",
+    "pack": "electron-builder --win dir"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -18,11 +19,11 @@
     "productName": "Loto Affichage",
     "files": [
       "src/**/*",
-      "package.json",
-      "node_modules/**/*"
+      "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
