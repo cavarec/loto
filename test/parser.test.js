@@ -101,3 +101,10 @@ test('plusieurs nombres dans une phrase = faible confiance', () => {
   assert.strictEqual(r.candidates.length, 2);
   assert.ok(r.candidates.every((c) => c.confidence === 'low'));
 });
+
+test('canExtend : un nombre incomplet peut s\'allonger', () => {
+  const { canExtend } = require('../src/parser.js');
+  for (const t of ['quarante', 'vingt', 'quatre vingt', 'soixante dix', 'dix', 'vingt et']) assert.strictEqual(canExtend(t), true, t);
+  for (const t of ['quarante sept', 'vingt deux', 'trente huit', 'quatre sept quarante sept', 'quatre vingt dix', 'sept']) assert.strictEqual(canExtend(t), false, t);
+  assert.strictEqual(canExtend('allez on y va'), false);
+});

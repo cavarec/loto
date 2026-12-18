@@ -5,7 +5,7 @@ const parser = require('./parser');
 const path = require('path');
 const fs = require('fs');
 
-const DEFAULT_STATE = { history: [], club: '', lot: '', logoPath: '', maxNumber: 90, sttMode: 'grammar', autoMode: 'manual', autoDelay: 1000, showBoard: true };
+const DEFAULT_STATE = { history: [], club: '', lot: '', logoPath: '', maxNumber: 90, sttMode: 'grammar', autoMode: 'manual', autoDelay: 0, showBoard: true };
 let state = Object.assign({}, DEFAULT_STATE);
 let operatorWin = null;
 let displayWin = null;
@@ -18,6 +18,8 @@ function loadState() {
   try {
     const saved = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
     state = Object.assign({}, DEFAULT_STATE, saved);
+    // Migration 0.5 : l'ancien délai par défaut (1 s) rendait l'affichage trop lent.
+    if (!saved.fastPath) { if (state.autoDelay === 1000) state.autoDelay = 0; state.fastPath = true; }
   } catch (_) { /* premier lancement */ }
 }
 
@@ -105,9 +107,10 @@ function fakeVosk() {
   return {
     Model: class { free() {} },
     Recognizer: class {
+      // 1,0 s : « quarante » · 1,25 s : « quarante sept » · 2,0 s : fin de phrase
       acceptWaveformAsync(buf) { bytes += buf.length; if (!announced && bytes > 64000) { announced = true; return Promise.resolve(true); } return Promise.resolve(false); }
-      result() { return { text: 'quatre sept quarante sept' }; }
-      partialResult() { return { partial: bytes > 32000 ? 'quatre sept' : '' }; }
+      result() { return { text: 'quarante sept' }; }
+      partialResult() { return { partial: announced ? '' : bytes > 40000 ? 'quarante sept' : bytes > 32000 ? 'quarante' : '' }; }
       finalResult() { return { text: '' }; }
       free() {}
     },

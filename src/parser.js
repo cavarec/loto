@@ -221,6 +221,20 @@
     return { text: String(text), normalized: norm, candidates: cands, ignored };
   }
 
+  // Le dernier nombre de la phrase peut-il encore s'allonger ? (« quarante » -> « quarante sept »)
+  // Sert à attendre plus longtemps avant d'afficher un nombre qui n'est peut-être pas fini.
+  function canExtend(text, max) {
+    max = max || 90;
+    const words = normalize(text).split(' ').filter(Boolean);
+    const runs = extractRuns(words);
+    if (!runs.length) return false;
+    const items = splitRun(runs[runs.length - 1]);
+    if (!items.length) return false;
+    const last = items[items.length - 1].text;
+    for (const [key, n] of LOOKUP) if (n <= max && key.startsWith(last + ' ')) return true;
+    return false;
+  }
+
   // Mots du vocabulaire fermé pour le moteur vocal (formes avec accents, comme dans le lexique Vosk).
   const ACCENTED = { zero: 'zéro', numero: 'numéro', numeros: 'numéros', voila: 'voilà' };
   function vocabulary(expressions) {
@@ -236,5 +250,5 @@
     return [...words].sort();
   }
 
-  return { parse, normalize, namesFor, vocabulary, LOOKUP, SUSPECT_WORDS };
+  return { parse, normalize, namesFor, vocabulary, canExtend, LOOKUP, SUSPECT_WORDS };
 });

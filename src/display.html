@@ -18,7 +18,7 @@
           font-size: min(4.6vh, 2.2vw); font-weight: 700; font-variant-numeric: tabular-nums; }
   .board.cols15 .cell { font-size: min(3.2vh, 1.5vw); }
   .cell.drawn { background: #ffd84d; color: #1a1630; }
-  .cell.last { background: #fff; color: #1a1630; box-shadow: 0 0 2.5vh rgba(255, 255, 255, .75); animation: pop .45s ease-out; }
+  .cell.last { background: #fff; color: #1a1630; box-shadow: 0 0 2.5vh rgba(255, 255, 255, .75); animation: pop .25s ease-out; }
   .withboard .big { font-size: 46vh; }
   .withboard .big.empty { font-size: 5vh; }
   .withboard .history { gap: .8vw; padding: 0 1vw; flex-wrap: nowrap; overflow: hidden; }
@@ -29,7 +29,7 @@
   main { display: flex; align-items: center; justify-content: center; min-height: 0; }
   .big { font-size: 58vh; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums;
          color: #ffd84d; text-shadow: 0 0 4vh rgba(255, 216, 77, .35); }
-  .big.pop { animation: pop .45s ease-out; }
+  .big.pop { animation: pop .25s ease-out; }
   .big.empty { color: #3a4468; font-size: 7vh; text-shadow: none; text-align: center; padding: 0 4vw; }
   @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .history { display: flex; align-items: center; justify-content: center; gap: 1.6vw; padding: 0 3vw; }

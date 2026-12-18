@@ -4,7 +4,11 @@ let state = { history: [], club: '', lot: '', maxNumber: 90 };
 let expressions = {};
 let queue = []; // { text, result }
 let listening = false;
-const merger = new LotoMerger.SegmentMerger((t) => handleSegment(t), 1500);
+const merger = new LotoMerger.SegmentMerger((t) => handleSegment(t, true), 800);
+// Chemin rapide : un nombre fiable et stable dans le résultat partiel part sans attendre la fin de phrase.
+const FAST = { stableMs: 300, extendableMs: 900, echoMs: 4000 };
+let fast = { timer: null, committed: null };
+let lastShown = { value: null, at: 0 };
 
 const LABEL = { high: 'Fiable', medium: 'À vérifier', low: 'Douteux' };
 
@@ -24,10 +28,17 @@ function log(msg) {
 function setStatus(msg) { $('status').textContent = msg || ''; }
 
 // ---- File d'attente ----
-function handleSegment(text) {
+function handleSegment(text, fromVoice) {
   text = String(text || '').trim();
   if (!text) return;
   const result = LotoParser.parse(text, { expressions, drawn: state.history, max: state.maxNumber });
+  // Anti-écho : le même numéro déjà en file, ou affiché à l'instant, n'est pas ajouté une seconde fois.
+  const top0 = result.candidates[0];
+  if (fromVoice && top0 && (queue.some((q) => q.result.candidates[0].value === top0.value)
+      || (lastShown.value === top0.value && Date.now() - lastShown.at < FAST.echoMs))) {
+    log('Écho ignoré : « ' + text + ' »');
+    return;
+  }
   if (!result.candidates.length) {
     log('Ignoré : « ' + text + ' »' + (result.ignored.length ? ' (' + result.ignored[0].reason + ')' : ''));
     return;
@@ -60,6 +71,7 @@ async function validate(item, candidate, force) {
   const r = await window.loto.addDraw(candidate.value, { force });
   if (r.ok) {
     queue = queue.filter((q) => q !== item);
+    lastShown = { value: candidate.value, at: Date.now() };
     log((wasAuto ? 'Affiché automatiquement : ' : 'Affiché : ') + candidate.value);
     setStatus('');
   } else if (r.duplicate) {
@@ -134,7 +146,7 @@ function applyState(s) {
   if (document.activeElement !== $('sttMode')) $('sttMode').value = s.sttMode || 'grammar';
   $('showBoard').checked = s.showBoard !== false;
   $('autoMode').value = s.autoMode || 'manual';
-  $('autoDelay').value = String(s.autoDelay === undefined ? 1000 : s.autoDelay);
+  $('autoDelay').value = String(s.autoDelay === undefined ? 0 : s.autoDelay);
   if (document.activeElement !== $('club')) $('club').value = s.club || '';
   if (document.activeElement !== $('lot')) $('lot').value = s.lot || '';
   $('range').value = String(s.maxNumber);
@@ -179,6 +191,38 @@ $('openDisplay').onclick = async () => {
 };
 $('closeDisplay').onclick = () => window.loto.closeDisplay();
 
+// ---- Chemin rapide (résultats partiels) ----
+function clearFast() { if (fast.timer !== null) { clearTimeout(fast.timer); fast.timer = null; } }
+
+function onPartial(text) {
+  $('heard').textContent = text || '…';
+  clearFast();
+  if (!text) return;
+  const r = LotoParser.parse(text, { expressions, drawn: state.history, max: state.maxNumber });
+  const top = r.candidates[0];
+  if (!top || r.candidates.length !== 1 || top.confidence !== 'high' || top.duplicate) return;
+  if (fast.committed === top.value) return; // déjà engagé pour cette phrase
+  // Un nombre qui peut encore s'allonger (« quarante ») attend plus longtemps qu'un nombre complet (« quarante sept »).
+  const wait = LotoParser.canExtend(text, state.maxNumber) ? FAST.extendableMs : FAST.stableMs;
+  fast.timer = setTimeout(() => {
+    fast.timer = null;
+    fast.committed = top.value;
+    handleSegment(text, true);
+  }, wait);
+}
+
+function onFinal(text) {
+  log('Entendu : « ' + text + ' »');
+  clearFast();
+  const committed = fast.committed;
+  fast.committed = null;
+  if (committed !== null) {
+    const r = LotoParser.parse(text, { expressions, max: state.maxNumber });
+    if (r.candidates.some((c) => c.value === committed)) return; // déjà traité par le chemin rapide
+  }
+  merger.push(text);
+}
+
 // ---- Écoute micro ----
 function setSttStatus(msg, isError) {
   $('sttStatus').textContent = msg || '';
@@ -209,6 +253,7 @@ async function startListening() {
 async function stopListening() {
   await LotoAudio.stop();
   await window.loto.sttStop();
+  clearFast(); fast.committed = null;
   merger.flush();
   listening = false;
   $('listen').textContent = 'Démarrer l\'écoute';
@@ -242,8 +287,8 @@ async function initAudio() {
     if (saved && inputs.some((d) => d.id === saved)) $('mic').value = saved;
     if (!inputs.length) setSttStatus('Aucune entrée audio détectée.', true);
   } catch (err) { setSttStatus('Impossible de lister les entrées audio : ' + (err && err.message || err), true); }
-  window.loto.onSttPartial((t) => { $('heard').textContent = t || '…'; });
-  window.loto.onSttFinal((t) => { log('Entendu : « ' + t + ' »'); merger.push(t); });
+  window.loto.onSttPartial(onPartial);
+  window.loto.onSttFinal(onFinal);
   window.loto.onSttStatus((s) => { setSttStatus(s.message, s.state === 'error'); if (s.state === 'error' && listening) stopListening(); });
 }
 

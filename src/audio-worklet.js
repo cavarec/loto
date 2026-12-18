@@ -2,7 +2,7 @@
 class PcmCapture extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.buf = new Int16Array(1600); // 100 ms à 16 kHz
+    this.buf = new Int16Array(800); // 50 ms à 16 kHz
     this.pos = 0;
     this.peak = 0;
     this.count = 0;
